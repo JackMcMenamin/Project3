@@ -37,7 +37,11 @@ def add_protocol_args(ap: argparse.ArgumentParser) -> None:
     g.add_argument("--split-sentences", action="store_true",
                    help="train on the first half of each word's harvested sentences and "
                         "evaluate on the second half, so no evaluation sentence is seen "
-                        "in training")
+                        "in training. Each word's sentences are shuffled (fixed seed per "
+                        "word) before halving")
+    g.add_argument("--split-harvest-order", action="store_true",
+                   help="with --split-sentences, halve in harvest order instead, as in "
+                        "runs before December 2026")
 
 
 def apply_args(cfg, args) -> None:
@@ -58,6 +62,9 @@ def apply_args(cfg, args) -> None:
             raise SystemExit("--early-stop and --no-early-stop together")
         cfg.early_stop = args.early_stop
         cfg.split_sentences = args.split_sentences
+        if args.split_harvest_order and not args.split_sentences:
+            raise SystemExit("--split-harvest-order needs --split-sentences")
+        cfg.split_order = "harvest" if args.split_harvest_order else "shuffled"
 
 
 def describe(cfg) -> str:
@@ -75,6 +82,6 @@ def describe(cfg) -> str:
     if cfg.use_men:
         on.append("MEN in supervision")
     if getattr(cfg, "split_sentences", False):
-        on.append("sentences split train/eval")
+        on.append(f"sentences split train/eval ({getattr(cfg, 'split_order', 'harvest')} order)")
     on.append("early stopping" if cfg.early_stop else "final model reported")
     return "; ".join(on)

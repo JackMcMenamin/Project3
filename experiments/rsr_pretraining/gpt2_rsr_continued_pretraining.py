@@ -113,6 +113,7 @@ class Config:
     sampler: str = "words"
     simverb_share: float | None = None
     split_sentences: bool = False
+    split_order: str = "harvest"     # "shuffled" for runs from December 2026
     # Context the RSR target words are embedded in during training. Same two
     # options as the BERT script: real harvested sentences, or the fixed null
     # frame RSR_TEMPLATE, which makes every word's vector deterministic.
@@ -641,7 +642,7 @@ def main() -> None:
     if args.lr is not None:
         cfg.learning_rate = args.lr
     apply_args(cfg, args)
-    set_sentence_split(cfg.split_sentences)
+    set_sentence_split(cfg.split_sentences and cfg.split_order)
     print(f"Configuration: {describe(cfg)}", flush=True)
     if args.rsr_context:
         cfg.rsr_context = args.rsr_context

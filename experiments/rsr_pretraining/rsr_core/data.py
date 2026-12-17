@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import random
 import re
+import zlib
 from collections import defaultdict
 from pathlib import Path
 
@@ -169,18 +170,34 @@ def has_sentences(word: str) -> bool:
     return sentence_file(word).exists()
 
 
-_split = {"on": False}
+_split = {"on": False, "order": "harvest"}
+SPLIT_ORDERS = ("harvest", "shuffled")
 
 
-def set_sentence_split(on: bool) -> None:
-    """With the split on, part="train" returns the first half of a word's
-    sentences and part="eval" the second half, so training never sees an
-    evaluation sentence. Off (the reported runs), every part is every sentence."""
-    _split["on"] = bool(on)
+def set_sentence_split(mode) -> None:
+    """Train/eval split of each word's harvested sentences.
+
+    False: off, every part is every sentence (the reported runs).
+    "shuffled": each word's sentences are put in a fixed random order (seeded
+        by the word, so every run and evaluator agrees) and halved.
+    "harvest" or True: halved in harvest order, as in runs before December
+        2026. The harvest reads the dump in file order, so this puts earlier
+        articles in train and later ones in eval.
+    """
+    if mode is True:
+        mode = "harvest"
+    if mode and mode not in SPLIT_ORDERS:
+        raise ValueError(f"unknown split order {mode!r}")
+    _split["on"] = bool(mode)
+    _split["order"] = mode if mode else "harvest"
 
 
 def sentence_split_on() -> bool:
     return _split["on"]
+
+
+def _word_rng(word: str) -> random.Random:
+    return random.Random(zlib.crc32(word.encode("utf-8")))
 
 
 def load_sentences_for(word: str, part: str = "all") -> list[str]:
@@ -188,6 +205,8 @@ def load_sentences_for(word: str, part: str = "all") -> list[str]:
         raise ValueError(part)
     out = _read_sentences(word)
     if _split["on"] and part != "all":
+        if _split["order"] == "shuffled":
+            _word_rng(word).shuffle(out)
         mid = len(out) // 2
         out = out[:mid] if part == "train" else out[mid:]
     return out

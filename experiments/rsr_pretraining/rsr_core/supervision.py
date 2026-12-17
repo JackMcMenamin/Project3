@@ -147,10 +147,11 @@ def build_supervision(opts: SupervisionOptions | None = None) -> Supervision:
     return Supervision(lookup, source, vocab, opts, dropped)
 
 
-def run_options(run_json) -> tuple[SupervisionOptions, bool]:
-    """Supervision options and the sentence-split flag of a saved run, read
-    from the config JSON written next to its checkpoint. Keys missing from
-    older JSONs take the defaults of the reported runs."""
+def run_options(run_json) -> tuple[SupervisionOptions, bool | str]:
+    """Supervision options and the sentence split of a saved run, read from
+    the config JSON written next to its checkpoint. The split is False (off)
+    or its order, "harvest" or "shuffled", ready for set_sentence_split. Keys
+    missing from older JSONs take the defaults of the runs that wrote them."""
     import json
     from types import SimpleNamespace
     with open(run_json, encoding="utf-8") as f:
@@ -159,7 +160,8 @@ def run_options(run_json) -> tuple[SupervisionOptions, bool]:
                           exclude_simlex=d.get("exclude_simlex", False),
                           inflect_verbs=d.get("inflect_verbs", False),
                           things_pairs=d.get("things_pairs"))
-    return SupervisionOptions.from_config(cfg), bool(d.get("split_sentences", False))
+    split = d.get("split_sentences", False) and d.get("split_order", "harvest")
+    return SupervisionOptions.from_config(cfg), split
 
 
 def anchor_words(sup: Supervision) -> list[str]:

@@ -120,6 +120,7 @@ class Config:
     sampler: str = "words"
     simverb_share: float | None = None
     split_sentences: bool = False
+    split_order: str = "harvest"     # "shuffled" for runs from December 2026
 
 
 class BertRSR(nn.Module):
@@ -582,7 +583,7 @@ def main() -> None:
     if args.eval_contexts:
         cfg.eval_contexts = tuple(c.strip() for c in args.eval_contexts.split(",") if c.strip())
     apply_args(cfg, args)
-    set_sentence_split(cfg.split_sentences)
+    set_sentence_split(cfg.split_sentences and cfg.split_order)
     print(f"Configuration: {describe(cfg)}", flush=True)
     if args.smoke:
         cfg.steps, cfg.eval_every, cfg.mlm_batch_size = 20, 10, 4

@@ -119,12 +119,48 @@ class RunOptions(unittest.TestCase):
             "split_sentences": True}))
         self.assertEqual(opts, SupervisionOptions(exclude_simlex=True, inflect_verbs=True,
                                                   things_pairs=10000))
-        self.assertTrue(split)
+        self.assertEqual(split, "harvest")   # no split_order: written before December 2026
+
+    def test_reads_split_order(self):
+        _, split = run_options(self._write({"split_sentences": True,
+                                            "split_order": "shuffled"}))
+        self.assertEqual(split, "shuffled")
+        _, split = run_options(self._write({"split_sentences": False,
+                                            "split_order": "shuffled"}))
+        self.assertFalse(split)
 
     def test_old_config_gives_defaults(self):
         opts, split = run_options(self._write({"regime": "rsr", "seed": 1}))
         self.assertEqual(opts, SupervisionOptions())
         self.assertFalse(split)
+
+
+class SentenceSplit(unittest.TestCase):
+    def setUp(self):
+        self._read = data._read_sentences
+        data._read_sentences = lambda w: [f"{w} {i}" for i in range(50)]
+
+    def tearDown(self):
+        data._read_sentences = self._read
+        data.set_sentence_split(False)
+
+    def test_harvest_order_halves_in_place(self):
+        data.set_sentence_split("harvest")
+        self.assertEqual(data.load_sentences_for("dog", "train"),
+                         [f"dog {i}" for i in range(25)])
+
+    def test_shuffled_is_fixed_disjoint_and_complete(self):
+        data.set_sentence_split("shuffled")
+        tr, ev = data.load_sentences_for("dog", "train"), data.load_sentences_for("dog", "eval")
+        self.assertEqual(tr, data.load_sentences_for("dog", "train"))
+        self.assertFalse(set(tr) & set(ev))
+        self.assertEqual(sorted(tr + ev), sorted(f"dog {i}" for i in range(50)))
+        self.assertNotEqual(tr, [f"dog {i}" for i in range(25)])
+        self.assertEqual(data.load_sentences_for("dog", "all"), [f"dog {i}" for i in range(50)])
+
+    def test_off_returns_everything(self):
+        data.set_sentence_split(False)
+        self.assertEqual(len(data.load_sentences_for("dog", "train")), 50)
 
 
 if __name__ == "__main__":
